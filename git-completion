@@ -32,28 +32,37 @@ _git_ci() {
 }
 
 _git_close() {
-	local i delete=0 positional=0
+	local i delete=0 positional=0 options=1
 
-	# Look at the words before the cursor, skipping "git close" itself
+	# Look at the words before the cursor, skipping "git close" itself; after "--" everything is a branch
 	for (( i = 2; i < cword; i++ ));do
-		case "${words[i]}" in
-			(-d|--delete)
-				delete=1
-				;;
-			(-*)
-				;;
-			(*)
-				positional=$(( positional + 1 ))
-				;;
-		esac
+		if (( options ));then
+			case "${words[i]}" in
+				(--)
+					options=0
+					continue
+					;;
+				(-d|--delete)
+					delete=1
+					continue
+					;;
+				(-*)
+					continue
+					;;
+			esac
+		fi
+
+		positional=$(( positional + 1 ))
 	done
 
-	case "$cur" in
-		(-*)
-			(( delete )) || __gitcomp "-d --delete"
-			return
-			;;
-	esac
+	if (( options ));then
+		case "$cur" in
+			(-*)
+				(( delete )) || __gitcomp "-d --delete"
+				return
+				;;
+		esac
+	fi
 
 	# The trunk, then the work branch; both are local branches
 	if (( positional < 2 ));then
