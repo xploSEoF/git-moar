@@ -104,7 +104,8 @@ _git_lgg() {
 }
 
 _git_lgnot() {
-	__gitcomp "$(git show-ref|cut -d' ' -f2|sed -E 's/^refs\/(head|remote)s\///'|tr '\n' ' ')"
+	# Same names git-lgnot builds, since it excludes its arguments by exact match
+	__gitcomp "$(git for-each-ref --format='%(refname)' | sed -E 's#^refs/(head|remote)s/##')"
 }
 
 _git_lgo() {
