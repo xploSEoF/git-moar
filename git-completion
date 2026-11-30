@@ -43,10 +43,6 @@ _git_cob() {
 	_git_checkout
 }
 
-_git_commands() {
-	__gitcomp "$(grep -iE --colour=never '^git' /var/git/local/commands|cut -d' ' -f2)"
-}
-
 _git_committers() {
 	__gitcomp "-l -v"
 }
