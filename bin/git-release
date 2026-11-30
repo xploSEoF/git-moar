@@ -144,8 +144,8 @@ if [ -f "$root/package.json" ];then
 
 	if ! [ -z "$moduleLockVersions" ];then
 		needUpdate=
-		for moduleVersion in $moduleLockVersions;do
-			needUpdate+=$([ "$moduleVersion" != "$moduleLockVersion" ] && echo "1")
+		for lockVersion in $moduleLockVersions;do
+			needUpdate+=$([ "$lockVersion" != "${version:1}" ] && echo "1")
 		done
 
 		if ! [ -z "$needUpdate" ];then
