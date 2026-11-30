@@ -165,28 +165,61 @@ _git_rb() {
 }
 
 _git_release() {
-	local word push=0 yes=0 suggest= currentVersion major minor patch majorRemaining
+	local i push=0 yes=0 force=0 version=0 options=1 suggest= currentVersion major minor patch majorRemaining
 
-	for word in "${words[@]}";do
-		case "$word" in
-			(-y)
-				yes=1
-				;;
-			(-p|--push)
-				push=1
-				;;
-		esac
+	# Look at the words before the cursor, skipping "git release" itself; after "--" everything is a version
+	for (( i = 2; i < cword; i++ ));do
+		if (( options ));then
+			case "${words[i]}" in
+				(--)
+					options=0
+					continue
+					;;
+				(-y)
+					yes=1
+					continue
+					;;
+				(-p|--push)
+					push=1
+					continue
+					;;
+				(-f)
+					force=1
+					continue
+					;;
+				(--major|--minor|--patch)
+					version=1
+					continue
+					;;
+				(-*)
+					continue
+					;;
+			esac
+		fi
+
+		version=1
 	done
 
-	if (( ! push ));then
-		suggest+=" -p --push "
+	if (( options ));then
+		if (( ! push ));then
+			suggest+=" -p --push "
+		fi
+
+		if (( ! yes ));then
+			suggest+=" -y "
+		fi
+
+		if (( ! force ));then
+			suggest+=" -f "
+		fi
+
+		if (( ! version ));then
+			suggest+=" --major --minor --patch "
+		fi
 	fi
 
-	if (( ! yes ));then
-		suggest+=" -y "
-	fi
-
-	if (( cword - 2 - yes - push == 0 ));then
+	# The script only takes one version, whether given as an option or an argument
+	if (( ! version ));then
 		currentVersion="$(git tag -l 'v*' --merged HEAD --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
 		currentVersion="${currentVersion#v}"
 
