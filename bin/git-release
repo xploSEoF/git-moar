@@ -100,7 +100,7 @@ if [ -z "$version" ];then
 fi
 
 if [ -f "$root/package.json" ];then
-	moduleVersion="$(jq -r '.version' "$root/package.json")"
+	moduleVersion="$(jq -r '.version // empty' "$root/package.json")"
 
 	if [ -f "$root/package-lock.json" ];then
 		moduleLockVersions="$(jq -r '.version,.packages."".version' "$root/package-lock.json"|uniq)"
