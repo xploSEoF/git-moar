@@ -15,30 +15,35 @@ delete=
 push=
 mainTrunk=
 workBranch=
+endOfOptions=
 
 for i in "$@";do
-	case "$i" in
-		-d|--delete)
-			delete=1
-			;;
-		# -p|--push)
-		# 	push=1
-		# 	;;
-		-*|--*)
-			echo "Unknown option $i"
-			exit 2
-			;;
-		--)
-			break;
-			;;
-		*)
-			if [ -z "$mainTrunk" ];then
-				mainTrunk="$i"
-			elif [ -z "$workBranch" ];then
-				workBranch="$i"
-			fi
-			;;
-	esac
+	if [ -z "$endOfOptions" ];then
+		case "$i" in
+			-d|--delete)
+				delete=1
+				continue
+				;;
+			# -p|--push)
+			# 	push=1
+			# 	continue
+			# 	;;
+			--)
+				endOfOptions=1
+				continue
+				;;
+			-*)
+				echo "Unknown option $i"
+				exit 2
+				;;
+		esac
+	fi
+
+	if [ -z "$mainTrunk" ];then
+		mainTrunk="$i"
+	elif [ -z "$workBranch" ];then
+		workBranch="$i"
+	fi
 done;
 
 ! [ -z "$(git status --porcelain | grep -vE "\?\?")" ] && echo "Uncomitted changes detected. Please stash for later or revert all changes." && exit 1
