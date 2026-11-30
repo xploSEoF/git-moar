@@ -168,7 +168,15 @@ if [ -f "$root/package.json" ];then
 		fi
 	fi
 
-	! [ -z "$(git status --porcelain | grep -vE "\?\?")" ] && git -C "$root" add package.json package-lock.json && git ci -m "Version ${version:1}"
+	if ! [ -z "$(git status --porcelain | grep -vE "\?\?")" ];then
+		git -C "$root" add package.json
+
+		if [ -f "$root/package-lock.json" ];then
+			git -C "$root" add package-lock.json
+		fi
+
+		git ci -m "Version ${version:1}"
+	fi
 
 	name="$(jq -r '.name' "$root/package.json")";
 
