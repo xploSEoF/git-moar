@@ -2,6 +2,7 @@
 
 rootBranch="$(git rev-parse --abbrev-ref $(git remote)/HEAD | awk -F '/' '{print $2}' || git config init.defaultBranch || ([[ "$(git version | awk -F ' ' '{print $3}')" > "3.0.0" ]] && echo 'main' || echo 'master'))"
 currentBranch="$(git rev-parse --abbrev-ref HEAD)"
+root="$(git rev-parse --show-toplevel)"
 version=
 push=
 yes=
@@ -73,28 +74,21 @@ currentVersion=
 # nextVersion=
 # previousTag=
 
-for tag in $(git tag -l | grep -P "^v([0-9]+(\.|(?=$))){3}$" | sort -rV);do
-	if [ -z "$latestVersion" ];then
-		latestVersion="${tag:1}"
-	fi
-	if [ -z "$currentVersion" ] && git merge-base --is-ancestor "$tag" HEAD;then
-		# nextVersion="${previousTag:1}"
-		currentVersion="${tag:1}"
-	fi
-	# if git merge-base --is-ancestor HEAD "$tag";then
-	# 	previousTag="$tag"
-	# fi
-done;
+# Newest vX.Y.Z tag overall, and newest reachable from HEAD; the next one after HEAD would be --contains HEAD with --sort=v:refname
+latestVersion="$(git tag -l 'v*' --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
+latestVersion="${latestVersion#v}"
+currentVersion="$(git tag -l 'v*' --merged HEAD --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
+currentVersion="${currentVersion#v}"
 
 if [ -z "$version" ];then
 	version="patch"
 fi
 
-if [ -f "$(git rev-parse --show-toplevel)/package.json" ];then
-	moduleVersion="$(jq -r '.version' "$(git rev-parse --show-toplevel)/package.json")"
+if [ -f "$root/package.json" ];then
+	moduleVersion="$(jq -r '.version' "$root/package.json")"
 
-	if [ -f "$(git rev-parse --show-toplevel)/package-lock.json" ];then
-		moduleLockVersions="$(jq -r '.version,.packages."".version' "$(git rev-parse --show-toplevel)/package-lock.json"|uniq)"
+	if [ -f "$root/package-lock.json" ];then
+		moduleLockVersions="$(jq -r '.version,.packages."".version' "$root/package-lock.json"|uniq)"
 	fi
 fi
 
@@ -142,10 +136,10 @@ if [ -z "$yes" ];then
 	fi
 fi
 
-if [ -f "$(git rev-parse --show-toplevel)/package.json" ];then
+if [ -f "$root/package.json" ];then
 	if [ "$moduleVersion" == "$currentVersion" ];then
 		moduleVersion="$currentVersion"
-		cat package.json | jq --tab '. + {version: "'${version:1}'"}' >package-tmp.json && mv package-tmp.json package.json
+		jq --tab '. + {version: "'${version:1}'"}' "$root/package.json" >"$root/package-tmp.json" && mv "$root/package-tmp.json" "$root/package.json"
 	fi
 
 	if ! [ -z "$moduleLockVersions" ];then
@@ -155,16 +149,16 @@ if [ -f "$(git rev-parse --show-toplevel)/package.json" ];then
 		done
 
 		if ! [ -z "$needUpdate" ];then
-			npm i 2>&1 >/dev/null
+			npm --prefix "$root" i 2>&1 >/dev/null
 		fi
 	fi
 
-	! [ -z "$(git status --porcelain | grep -vE "\?\?")" ] && git add package.json package-lock.json && git ci -m "Version ${version:1}"
+	! [ -z "$(git status --porcelain | grep -vE "\?\?")" ] && git -C "$root" add package.json package-lock.json && git ci -m "Version ${version:1}"
 
-	name="$(jq -r '.name' "$(git rev-parse --show-toplevel)/package.json")";
+	name="$(jq -r '.name' "$root/package.json")";
 
 	if ! [ -z "$push" ] && [ "${name:0:1}" == "@" ];then
-		npm publish
+		npm publish "$root"
 	fi
 fi
 
