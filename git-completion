@@ -1,4 +1,7 @@
-#!/bin/bash
+# Completion for git moar commands. Source this file, don't execute it; it hooks into git's own completion, so it needs git-completion.bash in Bash, or git-completion.zsh in Zsh (Zsh's built-in _git completion doesn't call these functions).
+
+# Other shells have no programmable completion, so there is nothing to set up
+[ -n "${BASH_VERSION-}${ZSH_VERSION-}" ] || return 0
 
 _git_a() {
 	_git_add
@@ -28,6 +31,10 @@ _git_ci() {
 	_git_commit
 }
 
+# _git_close() {
+
+# }
+
 _git_co() {
 	_git_checkout
 }
@@ -45,7 +52,7 @@ _git_committers() {
 }
 
 _git_cpush() {
-	if [[ "$cword" < "3" ]];then
+	if (( cword < 3 ));then
 		__gitcomp "$(git remote)"
 	else
 		_git_branch_remote
@@ -73,7 +80,7 @@ _git_fpush() {
 }
 
 _git_hoist() {
-	if [[ "$cword" < "3" ]];then
+	if (( cword < 3 ));then
 		_git_branch_remote
 	else
 		__gitcomp "$( __git_refs)"
@@ -126,12 +133,10 @@ _git_rb() {
 }
 
 _git_release() {
-	push=
-	yes=
-	suggest=
+	local word push=0 yes=0 suggest= currentVersion major minor patch majorRemaining
 
-	for i in "$COMP_LINE";do
-		case "$i" in
+	for word in "${words[@]}";do
+		case "$word" in
 			(-y)
 				yes=1
 				;;
@@ -141,24 +146,17 @@ _git_release() {
 		esac
 	done
 
-	if [ -z "$push" ];then
+	if (( ! push ));then
 		suggest+=" -p --push "
 	fi
 
-	if [ -z "$yes" ];then
+	if (( ! yes ));then
 		suggest+=" -y "
 	fi
 
-	num="$(((COMP_CWORD - 2 $yes $push)))"
-
-	if [ "$num" == "0" ];then
-		currentVersion=
-
-		for tag in $(git tag -l | grep -P "^v([0-9]+(\.|(?=$))){3}$" | sort -rV);do
-			if [ -z "$currentVersion" ] && git merge-base --is-ancestor "$tag" HEAD;then
-				currentVersion="${tag:1}"
-			fi
-		done;
+	if (( cword - 2 - yes - push == 0 ));then
+		currentVersion="$(git tag -l 'v*' --merged HEAD --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
+		currentVersion="${currentVersion#v}"
 
 		if [ -z "$currentVersion" ];then
 			currentVersion="0.0.0"
@@ -167,15 +165,12 @@ _git_release() {
 		major="${currentVersion%%.*}"
 		majorRemaining="${currentVersion#*.}"
 		minor="${majorRemaining%%.*}"
-		minorRemaining="${majorRemaining#*.}"
-		majorVersion="$(( $major + 1 )).0.0"
-		minorVersion="$major.$(( $minor + 1 )).0"
-		patchVersion="$major.$minor.$(( ${minorRemaining%%.*} + 1))"
+		patch="${majorRemaining#*.}"
 
-		suggest+=" major minor patch v$majorVersion v$minorVersion v$patchVersion "
+		suggest+=" major minor patch v$(( major + 1 )).0.0 v$major.$(( minor + 1 )).0 v$major.$minor.$(( patch + 1 )) "
 	fi
 
-	__gitcomp "${suggest[*]}"
+	__gitcomp "$suggest"
 }
 
 _git_reset_permissions() {
