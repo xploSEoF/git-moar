@@ -6,8 +6,40 @@ version=
 push=
 yes=
 force=
+endOfOptions=
 
 for i in "$@";do
+	if [ -z "$endOfOptions" ];then
+		case "$i" in
+			--major|--minor|--patch)
+				if [ -z "$version" ];then
+					version="${i:2}"
+				fi
+				continue
+				;;
+			-f)
+				force=1
+				continue
+				;;
+			-y)
+				yes=1
+				continue
+				;;
+			-p|--push)
+				push=1
+				continue
+				;;
+			--)
+				endOfOptions=1
+				continue
+				;;
+			-*)
+				echo "Unknown option $i"
+				exit 2
+				;;
+		esac
+	fi
+
 	case "$i" in
 		v*)
 			if [ -z "$version" ];then
@@ -18,29 +50,6 @@ for i in "$@";do
 			if [ -z "$version" ];then
 				version="$i"
 			fi
-			;;
-		--major|--minor|--patch)
-			if [ -z "$version" ];then
-				version="${i:2}"
-			fi
-			;;
-		-f)
-			force=1
-			;;
-		-y)
-			yes=1
-			;;
-		-p|--push)
-			push=1
-			;;
-		-*|--*)
-			echo "Unknown option $i"
-			exit 2
-			;;
-		--)
-			break;
-			;;
-		*)
 			;;
 	esac
 done;
