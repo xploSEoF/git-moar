@@ -1,18 +1,22 @@
 .\" Manpage for git close
 .\" https://github.com/xploSEoF/git-moar
-.TH "GIT\-CLOSE" "1" "2017-11-18" "1.0" "GitMOAR Manual"
+.TH "GIT\-CLOSE" "1" "2026-11-30" "1.0" "GitMOAR Manual"
 .SH "NAME"
 git-close \- Improved concept for merging
 .SH "SYNOPSIS"
 .sp
 .nf
-\fIgit close [-d] [-p] <into-branch> [<working-branch>]\fR
+\fIgit close [-d|--delete] [--] <into-branch> [<working-branch>]\fR
 .fi
 .sp
 .SH "DESCRIPTION"
 .sp
 Rather than expecting you to be on the into-branch (typically the main/master branch) and merge some other work in (the working-branch), git close expects you to by default be on the working-branch and say what the into-branch is using "git merge"\&.
-Additionally, close expects the branch to have been rebased atop the into-branch
+Additionally, close expects the branch to have been rebased atop the into-branch\&.
+.sp
+Before merging, close refuses to run with uncommitted changes, fetches, and checks that neither branch is behind its upstream and that the working-branch contains the into-branch\&.
+The upstream checks only happen for branches with an upstream configured (see \fBgit branch --set-upstream-to\fR)\&.
+The merge is always a merge commit (--no-ff)\&.
 .SH "OPTIONS"
 .PP
 -d, --delete
@@ -20,9 +24,9 @@ Additionally, close expects the branch to have been rebased atop the into-branch
 Delete the working-branch once merged\&.
 .RE
 .PP
--p, --push
+--
 .RS 4
-Push the into-branch once merged (and the deletion of the working-branch, if -d also applied)\&.
+Treat every following argument as a branch name, even one beginning with "-"\&.
 .RE
 .PP
 <into-branch>
@@ -33,7 +37,24 @@ The "trunk" to merge the working branch into. This might be "main", "master", or
 <working-branch>
 .RS 4
 The branch with the work to be merged in, typically a feature, bugfix, or hotfix branch\&.
+Defaults to the current branch\&.
+.RE
+.SH "EXIT STATUS"
+.PP
+1
+.RS 4
+There are uncommitted changes\&.
+.RE
+.PP
+2
+.RS 4
+An unknown option was given\&.
+.RE
+.PP
+3
+.RS 4
+A branch is behind its upstream, or the working-branch is behind the into-branch\&.
 .RE
 .SH "SEE ALSO"
 .sp
-\fBgit-checkout\fR(1)
+\fBgit-checkout\fR(1), \fBgit-merge\fR(1)
