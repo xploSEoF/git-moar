@@ -55,6 +55,17 @@ An unknown option was given\&.
 .RS 4
 A branch is behind its upstream, or the working-branch is behind the into-branch\&.
 .RE
+.PP
+4
+.RS 4
+The into-branch couldn't be checked out\&.
+.RE
+.PP
+5
+.RS 4
+The merge failed, typically from a conflict\&.
+The into-branch is left mid-merge to resolve and commit, or abort with \fBgit merge --abort\fR; the working-branch is never deleted\&.
+.RE
 .SH "SEE ALSO"
 .sp
 \fBgit-checkout\fR(1), \fBgit-merge\fR(1)

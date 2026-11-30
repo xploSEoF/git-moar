@@ -58,9 +58,17 @@ isBasedOnUpstream "$mainTrunk"
 isBasedOnUpstream "$workBranch"
 isBasedOn "$workBranch" "$mainTrunk"
 
-git checkout "$mainTrunk"
-git merge --no-ff $workBranch -m "$workBranch merged into $mainTrunk"
+if ! git checkout "$mainTrunk";then
+	echo "Couldn't check out $mainTrunk"
+	exit 4
+fi
 
-[ -z "$delete" ] || git branch -D "$workBranch"
+if ! git merge --no-ff "$workBranch" -m "$workBranch merged into $mainTrunk";then
+	echo "Merging $workBranch into $mainTrunk failed. Resolve and commit it, or abort with \"git merge --abort\""
+	exit 5
+fi
+
+# -d rather than -D, so git refuses to delete the branch if it somehow isn't merged
+[ -z "$delete" ] || git branch -d "$workBranch"
 # [ -z "$push" ] || git push
 # if we're pushing, push the branch(es if also deleting)
