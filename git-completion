@@ -1,4 +1,7 @@
-#!/bin/bash
+# Completion for git moar commands. Source this file, don't execute it; it hooks into git's own completion, so it needs git-completion.bash in Bash, or git-completion.zsh in Zsh (Zsh's built-in _git completion doesn't call these functions).
+
+# Other shells have no programmable completion, so there is nothing to set up
+[ -n "${BASH_VERSION-}${ZSH_VERSION-}" ] || return 0
 
 _git_a() {
 	_git_add
@@ -28,6 +31,45 @@ _git_ci() {
 	_git_commit
 }
 
+_git_close() {
+	local i delete=0 positional=0 options=1
+
+	# Look at the words before the cursor, skipping "git close" itself; after "--" everything is a branch
+	for (( i = 2; i < cword; i++ ));do
+		if (( options ));then
+			case "${words[i]}" in
+				(--)
+					options=0
+					continue
+					;;
+				(-d|--delete)
+					delete=1
+					continue
+					;;
+				(-*)
+					continue
+					;;
+			esac
+		fi
+
+		positional=$(( positional + 1 ))
+	done
+
+	if (( options ));then
+		case "$cur" in
+			(-*)
+				(( delete )) || __gitcomp "-d --delete"
+				return
+				;;
+		esac
+	fi
+
+	# The trunk, then the work branch; both are local branches
+	if (( positional < 2 ));then
+		__gitcomp "$(git for-each-ref --format='%(refname:lstrip=2)' refs/heads)"
+	fi
+}
+
 _git_co() {
 	_git_checkout
 }
@@ -36,16 +78,12 @@ _git_cob() {
 	_git_checkout
 }
 
-_git_commands() {
-	__gitcomp "$(grep -iE --colour=never '^git' /var/git/local/commands|cut -d' ' -f2)"
-}
-
 _git_committers() {
 	__gitcomp "-l -v"
 }
 
 _git_cpush() {
-	if [[ "$cword" < "3" ]];then
+	if (( cword < 3 ));then
 		__gitcomp "$(git remote)"
 	else
 		_git_branch_remote
@@ -73,7 +111,7 @@ _git_fpush() {
 }
 
 _git_hoist() {
-	if [[ "$cword" < "3" ]];then
+	if (( cword < 3 ));then
 		_git_branch_remote
 	else
 		__gitcomp "$( __git_refs)"
@@ -101,7 +139,8 @@ _git_lgg() {
 }
 
 _git_lgnot() {
-	__gitcomp "$(git show-ref|cut -d' ' -f2|sed -E 's/^refs\/(head|remote)s\///'|tr '\n' ' ')"
+	# Same names git-lgnot builds, since it excludes its arguments by exact match
+	__gitcomp "$(git for-each-ref --format='%(refname)' | sed -E 's#^refs/(head|remote)s/##')"
 }
 
 _git_lgo() {
@@ -123,6 +162,85 @@ _git_paths() {
 
 _git_rb() {
 	_git_rebase
+}
+
+_git_release() {
+	local i push=0 yes=0 force=0 version=0 options=1 suggest= currentVersion major minor patch majorRemaining
+
+	# Look at the words before the cursor, skipping "git release" itself; after "--" everything is a version
+	for (( i = 2; i < cword; i++ ));do
+		if (( options ));then
+			case "${words[i]}" in
+				(--)
+					options=0
+					continue
+					;;
+				(-y)
+					yes=1
+					continue
+					;;
+				(-p|--push)
+					push=1
+					continue
+					;;
+				(-f)
+					force=1
+					continue
+					;;
+				(--major|--minor|--patch)
+					version=1
+					continue
+					;;
+				(-*)
+					continue
+					;;
+			esac
+		fi
+
+		version=1
+	done
+
+	if (( options ));then
+		if (( ! push ));then
+			suggest+=" -p --push "
+		fi
+
+		if (( ! yes ));then
+			suggest+=" -y "
+		fi
+
+		if (( ! force ));then
+			suggest+=" -f "
+		fi
+
+		if (( ! version ));then
+			suggest+=" --major --minor --patch "
+		fi
+	fi
+
+	# The script only takes one version, whether given as an option or an argument
+	if (( ! version ));then
+		currentVersion="$(git tag -l 'v*' --merged HEAD --sort=-v:refname 2>/dev/null | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
+		currentVersion="${currentVersion#v}"
+
+		# Same fallbacks as git-release: the newest reachable tag, then package.json, then 0.0.0
+		if [ -z "$currentVersion" ];then
+			currentVersion="$(jq -r '.version // empty' "$(git rev-parse --show-toplevel)/package.json" 2>/dev/null)"
+		fi
+
+		if [ -z "$currentVersion" ];then
+			currentVersion="0.0.0"
+		fi
+
+		major="${currentVersion%%.*}"
+		majorRemaining="${currentVersion#*.}"
+		minor="${majorRemaining%%.*}"
+		patch="${majorRemaining#*.}"
+
+		suggest+=" major minor patch v$(( major + 1 )).0.0 v$major.$(( minor + 1 )).0 v$major.$minor.$(( patch + 1 )) "
+	fi
+
+	__gitcomp "$suggest"
 }
 
 _git_reset_permissions() {

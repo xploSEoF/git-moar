@@ -1,0 +1,77 @@
+.\" Manpage for git release
+.\" https://github.com/xploSEoF/git-moar
+.TH "GIT\-RELEASE" "1" "2026-11-30" "1.0" "GitMOAR Manual"
+.SH "NAME"
+git-release \- A method for easing the creation of semver tags
+.SH "SYNOPSIS"
+.sp
+.nf
+\fIgit release [-y] [-f] [-p|--push] [--major|--minor|--patch] [--] [<version>]\fR
+.fi
+.sp
+.SH "DESCRIPTION"
+.sp
+Make a git (and npm) release\&.
+.sp
+Releases are made from the default branch (the remote's HEAD), refusing to run with uncommitted changes\&.
+The version to increment from is the newest vX.Y.Z tag reachable from HEAD, falling back to the version in package.json, then 0.0.0\&.
+.sp
+When the repository has a package.json at its root, its version is updated to match and committed (along with package-lock.json) before tagging\&.
+.SH "OPTIONS"
+.PP
+-y
+.RS 4
+Assume yes to any and all questions\&.
+Currently, there is only one question confirming the new version before making any changes\&.
+.RE
+.PP
+-f
+.RS 4
+Release even when not on the default branch\&.
+.RE
+.PP
+-p, --push
+.RS 4
+Push the branch and the tag, and if it's a fully named (scoped) npm package, npm publish, too\&.
+.RE
+.PP
+--major, --minor, --patch
+.RS 4
+The same as giving "major", "minor", or "patch" as the <version>\&.
+.RE
+.PP
+--
+.RS 4
+Treat every following argument as a <version>\&.
+.RE
+.PP
+<version>
+.RS 4
+A version string, optionally beginning with a "v", or any of the keywords "major", "minor", or "patch" where it increments a semver release accordingly\&.
+Defaults to "patch"\&.
+If more than one is given, the first is used\&.
+.RE
+.SH "EXIT STATUS"
+.PP
+1
+.RS 4
+There are uncommitted changes\&.
+.RE
+.PP
+2
+.RS 4
+An unknown option was given\&.
+.RE
+.PP
+3
+.RS 4
+Not on the default branch, and -f wasn't given\&.
+.RE
+.PP
+4
+.RS 4
+The new version wasn't confirmed\&.
+.RE
+.SH "SEE ALSO"
+.sp
+\fBgit-tag\fR(1)

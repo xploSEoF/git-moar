@@ -1,0 +1,192 @@
+#!/bin/bash
+
+currentBranch="$(git rev-parse --abbrev-ref HEAD)"
+remote="$(git config "branch.$currentBranch.remote" || git remote | grep -m1 -x origin || git remote | head -n1)"
+rootBranch="$(git symbolic-ref --quiet --short "refs/remotes/$remote/HEAD")"
+rootBranch="${rootBranch#"$remote"/}"
+
+if [ -z "$rootBranch" ];then
+	rootBranch="$(git config init.defaultBranch)"
+fi
+
+if [ -z "$rootBranch" ];then
+	if (( "$(git version | awk '{split($3, v, "."); print v[1]}')" >= 3 ));then
+		rootBranch="main"
+	else
+		rootBranch="master"
+	fi
+fi
+
+root="$(git rev-parse --show-toplevel)"
+version=
+push=
+yes=
+force=
+endOfOptions=
+
+for i in "$@";do
+	if [ -z "$endOfOptions" ];then
+		case "$i" in
+			--major|--minor|--patch)
+				if [ -z "$version" ];then
+					version="${i:2}"
+				fi
+				continue
+				;;
+			-f)
+				force=1
+				continue
+				;;
+			-y)
+				yes=1
+				continue
+				;;
+			-p|--push)
+				push=1
+				continue
+				;;
+			--)
+				endOfOptions=1
+				continue
+				;;
+			-*)
+				echo "Unknown option $i"
+				exit 2
+				;;
+		esac
+	fi
+
+	case "$i" in
+		v*)
+			if [ -z "$version" ];then
+				version="${i:1}"
+			fi
+			;;
+		major|minor|patch)
+			if [ -z "$version" ];then
+				version="$i"
+			fi
+			;;
+	esac
+done;
+
+# Check is clean
+! [ -z "$(git status --porcelain | grep -vE "\?\?")" ] && echo "Uncomitted changes detected. Please stash for later or revert all changes." && exit 1
+
+git fetch
+
+# Check is on root branch
+# I'm considering what to do regards this - seek confirmation, make sure it's a beta/alpha/otherwise-marked branch, or go through the complicated rigour of figuring out where the releases are in relation to HEAD and sanity checking everything
+if [ -z "$force" ] && [ "$currentBranch" != "$rootBranch" ];then
+	echo "Releases can only occur on the $rootBranch branch not the $currentBranch"
+
+	exit 3
+fi
+
+# Latest and next could come in useful for some things, though I'm not sure why yet
+latestVersion=
+currentVersion=
+# nextVersion=
+# previousTag=
+
+# Newest vX.Y.Z tag overall, and newest reachable from HEAD; the next one after HEAD would be --contains HEAD with --sort=v:refname
+latestVersion="$(git tag -l 'v*' --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
+latestVersion="${latestVersion#v}"
+currentVersion="$(git tag -l 'v*' --merged HEAD --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$')"
+currentVersion="${currentVersion#v}"
+
+if [ -z "$version" ];then
+	version="patch"
+fi
+
+if [ -f "$root/package.json" ];then
+	moduleVersion="$(jq -r '.version // empty' "$root/package.json")"
+
+	if [ -f "$root/package-lock.json" ];then
+		moduleLockVersions="$(jq -r '.version,.packages."".version' "$root/package-lock.json"|uniq)"
+	fi
+fi
+
+if [ -z "$currentVersion" ];then
+	if [ -z "$moduleVersion" ];then
+		currentVersion="0.0.0"
+	else
+		currentVersion="$moduleVersion"
+	fi
+fi
+
+case "$version" in
+	major|minor|patch)
+		major="${currentVersion%%.*}"
+		majorRemaining="${currentVersion#*.}"
+		minor="${majorRemaining%%.*}"
+		minorRemaining="${majorRemaining#*.}"
+		patch="${minorRemaining%%.*}"
+
+		case "$version" in
+			major)
+				version="$(((++major))).0.0"
+				;;
+			minor)
+				version="$major.$(((++minor))).0"
+				;;
+			patch)
+				version="$major.$minor.$(((++patch)))"
+				;;
+		esac
+		;;
+esac
+
+if [ "${version:0:1}" != "v" ];then
+	version="v$version"
+fi
+
+if [ -z "$yes" ];then
+	read -p "Make version $version (y/n) " -n 1 -r
+	echo
+
+	if [[ -z $REPLY || $REPLY =~ ^[^Yy] ]];then
+		echo "Aborting"
+		exit 4
+	fi
+fi
+
+if [ -f "$root/package.json" ];then
+	if [ "$moduleVersion" == "$currentVersion" ];then
+		moduleVersion="$currentVersion"
+		jq --tab '. + {version: "'${version:1}'"}' "$root/package.json" >"$root/package-tmp.json" && mv "$root/package-tmp.json" "$root/package.json"
+	fi
+
+	if ! [ -z "$moduleLockVersions" ];then
+		needUpdate=
+		for lockVersion in $moduleLockVersions;do
+			needUpdate+=$([ "$lockVersion" != "${version:1}" ] && echo "1")
+		done
+
+		if ! [ -z "$needUpdate" ];then
+			npm --prefix "$root" i 2>&1 >/dev/null
+		fi
+	fi
+
+	if ! [ -z "$(git status --porcelain | grep -vE "\?\?")" ];then
+		git -C "$root" add package.json
+
+		if [ -f "$root/package-lock.json" ];then
+			git -C "$root" add package-lock.json
+		fi
+
+		git ci -m "Version ${version:1}"
+	fi
+
+	name="$(jq -r '.name' "$root/package.json")";
+
+	if ! [ -z "$push" ] && [ "${name:0:1}" == "@" ];then
+		npm publish "$root"
+	fi
+fi
+
+git tag -m "Released by $(git config user.name)" "$version"
+
+if ! [ -z "$push" ];then
+	git push "$remote" "$currentBranch" "$version"
+fi
